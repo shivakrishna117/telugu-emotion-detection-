@@ -1,171 +1,54 @@
-# 🗣️ Telugu Speech Emotion Detection using CRNN
+# Telugu Speech Emotion Recognition: early baselines (2025)
 
-[![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-blue)](https://www.python.org/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-orange)](https://www.tensorflow.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+This repository holds my first experiments on emotion recognition from Telugu speech,
+from the start of my B.Tech final-year project. It is kept as a record of where the work
+began. The later, speaker-independent multilingual work (Telugu, Hindi, German, English;
+MFCC vs wav2vec 2.0; FiLM language conditioning; McNemar tests) is in
+[Multi-Lingual-SER-and-LID](https://github.com/shivakrishna117/Multi-Lingual-SER-and-LID).
 
-> Emotion recognition from Telugu speech using a Convolutional Recurrent Neural Network (CRNN) with MFCC features. Achieves **>80% accuracy** on a 5‑emotion classification task (angry, happy, neutral, sad, surprised).
+## What is here
 
----
+| File | What it does |
+|---|---|
+| `mfcc_features_telugu.csv` | One row per clip: the mean of 13 MFCCs over the clip, plus the label. 456 clips, 5 classes (angry 96, neutral 103, happy 94, surprised 85, sad 78). Label spellings `nuetral`/`suprised` are as in the original folders. |
+| `supervised_comparison.py` | Random Forest (200 trees) and RBF SVM on the standardised features, 80/20 stratified split. |
+| `train_telugu_nn.py` | PyTorch MLP (2 hidden layers, batch norm, dropout) with a grid search over layer sizes, dropout, learning rate and optimiser. Saves `best_tuned_telugu_nn.pt`, `mfcc_scaler.joblib`, `label_encoder.joblib`. |
+| `test.py` | Reloads the saved MLP and prints a report on the feature file. |
+| `pca.py` | 2-D PCA of the features with an SVM decision boundary, for visualisation. |
+| `viz_nn.py`, `viz_sup.py` | Plots for the MLP and the classical models. |
+| `web_emotion_app.py` | Gradio demo: upload a clip, get predictions from the MLP, SVM and RF. |
+| `policy_nn.py` | A small 2-D CNN over a 13 x 40 MFCC patch (used in an exploratory reinforcement-learning variant; the training script is not included). |
+| `trail set up/` | First scripts: dataset listing, EDA, audio preparation and a first CNN. |
 
-## 📌 Overview
+## Data
 
-Telugu is a low‑resource Dravidian language spoken by over 80 million people, yet very few AI systems exist for its affective analysis. This project builds a lightweight **CRNN** (CNN + GRU) that classifies emotions from Telugu speech clips. It is designed for real‑time or edge deployment and can be easily adapted to other Indian or international languages.
+The audio is from an in-house Telugu emotional speech collection and is **not included**.
+`filelist_telugu.csv` lists the files with the absolute paths from my machine. Filenames
+encode the speaker (e.g. `SPKF03`) and the emotion (e.g. `AN5`).
 
-### Key Features
-- **5 emotion classes** – Angry, Happy, Neutral, Sad, Surprised
-- **Feature extraction** – 40 MFCCs + delta & delta‑delta coefficients
-- **Data augmentation** – Noise addition, pitch shift, time stretch, volume change
-- **Model** – CRNN (Conv1D layers + Bidirectional GRU + Dense classifiers)
-- **Regularisation** – Dropout, Batch Normalisation, Early Stopping, AdamW optimizer
-- **Performance** – 80%+ overall accuracy; Angry and Surprised classes best recognised
+## Run
 
----
-
-## 📂 Project Structure
-Telugu-Emotion-Detection/
-├── data/ # Raw audio and processed features (not uploaded)
-│ ├── raw/ # Original .wav files
-│ ├── augmented/ # Augmented copies
-│ └── features/ # Extracted MFCC numpy arrays
-├── notebooks/ # Exploratory analysis
-├── src/
-│ ├── preprocess.py # Resampling, trimming, augmentation
-│ ├── features.py # MFCC, delta, delta-delta extraction
-│ ├── model.py # CRNN architecture
-│ ├── train.py # Training loop with callbacks
-│ └── predict.py # Inference on new audio
-├── models/ # Saved model weights (.h5)
-├── results/ # Confusion matrix, classification report
-├── requirements.txt # Dependencies
-├── README.md # This file
-└── emotion_detection_telugu.pptx # Project presentation (attached)
-
-text
-
----
-
-## 📊 Dataset
-
-The Telugu Emotion Speech Dataset is a private collection of ~216 utterances (after cleaning) distributed across 5 emotions.  
-Due to the small size, we applied **data augmentation** to balance classes and improve generalisation.
-
-| Emotion   | Original | After Augmentation |
-|-----------|----------|--------------------|
-| Angry     | 55       | ~110               |
-| Happy     | 52       | ~104               |
-| Neutral   | 61       | ~122               |
-| Sad       | 48       | ~96                |
-| Surprised | ~40      | ~80                |
-
-**Preprocessing**:
-- Resampled to 16 kHz mono
-- Silence trimmed (30 dB threshold)
-- Fixed length 3 seconds (padding/truncation)
-- Speaker‑aware stratified 80/20 train‑test split
-
-> **Note**: The dataset is not publicly released due to privacy constraints. If you wish to replicate, you can use any Telugu emotional speech corpus or record your own.
-
----
-
-## 🧠 Model Architecture (CRNN)
-Input: (time_steps, 40 MFCCs)
-↓
-Conv1D(filters=64, kernel=5) + BN + ReLU + MaxPool
-Conv1D(filters=128, kernel=3) + BN + ReLU + MaxPool
-Conv1D(filters=256, kernel=3) + BN + ReLU + MaxPool
-↓
-Bidirectional GRU(units=128, return_sequences=False)
-↓
-Dense(128, ReLU) + Dropout(0.4)
-Dense(64, ReLU) + Dropout(0.3)
-Dense(5, Softmax) # 5 emotion classes
-
-text
-
-**Regularisation**:
-- Batch Normalisation after each Conv1D
-- Dropout (0.3–0.4) in dense layers
-- L2 weight decay (1e‑4)
-- Early stopping (patience=15 epochs)
-
----
-
-## 🚀 Getting Started
-
-### 1. Clone the repository
 ```bash
-git clone https://github.com/shivakrishna117/Telugu-Emotion-Detection.git
-cd Telugu-Emotion-Detection
-2. Install dependencies
-bash
-pip install -r requirements.txt
-requirements.txt:
+pip install torch numpy pandas scikit-learn matplotlib joblib librosa gradio
+python supervised_comparison.py
+python train_telugu_nn.py
+python web_emotion_app.py
+```
 
-text
-numpy==1.23.5
-librosa==0.10.0
-tensorflow==2.13.0
-scikit-learn==1.3.0
-matplotlib==3.7.2
-seaborn==0.12.2
-soundfile==0.12.1
-3. Prepare your data
-Place your .wav files in data/raw/ organised by emotion folders:
+## Known limitations (read before reusing any number)
 
-text
-data/raw/
-├── angry/
-├── happy/
-├── neutral/
-├── sad/
-└── surprised/
-Then run:
+I found these issues when I came back to this code, and they are why the later project
+was rebuilt from scratch:
 
-bash
-python src/preprocess.py
-python src/features.py
-4. Train the model
-bash
-python src/train.py
-Training logs, best model, and plots are saved under models/ and results/.
+- **The split is not speaker-independent.** Clips are split at random, so the same speaker
+  appears in train and test. Accuracy from these scripts overstates performance on new speakers.
+- **The model is selected on the test set.** `train_telugu_nn.py` uses the test split for early
+  stopping and for choosing the best grid-search configuration, so its best accuracy is
+  optimistic.
+- **`test.py` evaluates on every clip**, including the training clips; it is a sanity check, not
+  a test result.
+- **Features are minimal:** a 13-value clip average loses all timing and prosody (pitch, energy,
+  speaking rate).
 
-5. Run inference on a new Telugu audio file
-bash
-python src/predict.py --audio path/to/your_file.wav
-Output example:
-
-text
-Predicted emotion: Angry (confidence: 0.87)
-📈 Results
-Emotion	Precision	Recall	F1-score
-Angry	0.85	0.88	0.86
-Happy	0.78	0.75	0.76
-Neutral	0.82	0.84	0.83
-Sad	0.74	0.71	0.72
-Surprised	0.81	0.83	0.82
-Overall Accuracy: 81.5%
-
-Unweighted Average Recall (UAR): 80.2%
-
-Confusion matrix shows that Happy ↔ Angry and Sad ↔ Neutral are the most frequent misclassifications – a common challenge in speech emotion recognition due to overlapping prosodic features.
-
-🔬 Augmentation & Ablation
-We observed that:
-
-SpecAugment (time & frequency masking) gave +3% accuracy over basic augmentation.
-
-Pitch shifting (+2 semitones) helped distinguish high‑arousal emotions (Angry, Happy, Surprised).
-
-Noise addition (σ=0.005) improved generalisation to real‑world background noise.
-
-🧩 Extending to Other Languages
-The pipeline is language‑agnostic. To adapt to Hindi, Tamil, English, or German:
-
-Replace the audio dataset.
-
-Change the number of output classes (if needed).
-
-Retrain with the same src/train.py.
-
-
+The multilingual project fixes the first three with speaker-disjoint train/validation/test
+splits and reports UAR and McNemar tests on the held-out speakers.
